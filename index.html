@@ -1,0 +1,1670 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no"/>
+<title>AI WARZONE</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700;800&family=Rajdhani:wght@400;600;700&display=swap');
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+:root{
+  --白:#ffffff;--绿:#39ff8a;--红:#ff2233;--橙:#ff9900;--蓝:#00c8ff;
+  --金:#ffd700;--暗:#08090d;--面板:rgba(0,0,0,0.75);
+}
+html,body{width:100%;height:100%;overflow:hidden;background:#000;touch-action:none}
+#游戏画布{display:block;position:fixed;inset:0;width:100%;height:100%;cursor:crosshair}
+
+/* ── 后处理效果层 ── */
+#效果层{position:fixed;inset:0;pointer-events:none;z-index:3}
+#色差{position:fixed;inset:0;pointer-events:none;z-index:4;
+  background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.85)100%)}
+#受击覆盖{position:fixed;inset:0;pointer-events:none;z-index:10;opacity:0;
+  background:radial-gradient(ellipse at center,transparent 30%,rgba(180,0,0,.6)100%);transition:opacity .08s}
+#受击覆盖.亮{opacity:1}
+#低血量{position:fixed;inset:0;pointer-events:none;z-index:9;opacity:0;
+  background:radial-gradient(ellipse at center,transparent 40%,rgba(160,0,0,.45)100%)}
+#运动模糊{position:fixed;inset:0;pointer-events:none;z-index:5;opacity:0;
+  background:linear-gradient(rgba(0,0,0,.08),transparent,rgba(0,0,0,.08));transition:opacity .1s}
+
+/* ── 准星 ── */
+#准星{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:20;transition:transform .05s}
+#准星 svg{display:block;filter:drop-shadow(0 0 2px rgba(255,255,255,.5))}
+#准星.命中 svg{filter:drop-shadow(0 0 4px rgba(255,50,50,1))}
+#准星.命中 .准-主{stroke:#ff2233!important}
+
+/* ── 主HUD层 ── */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:15;font-family:'Rajdhani',sans-serif}
+
+/* 左下 - 血量 */
+#左下{position:absolute;bottom:110px;left:16px}
+@media(max-width:768px){#左下{bottom:170px;left:12px}}
+.hud血量组{display:flex;align-items:center;gap:10px}
+.hud血量图标{width:22px;height:22px;opacity:.7}
+.hud血量数值{font-family:'Barlow Condensed',sans-serif;font-size:38px;font-weight:800;color:#fff;line-height:1;text-shadow:0 2px 8px rgba(0,0,0,.8)}
+.hud血量数值.危险{color:#ff4444;animation:pulse .6s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+#血条组{margin-top:4px;display:flex;align-items:center;gap:6px}
+#血条背景{width:160px;height:4px;background:rgba(255,255,255,.12);border-radius:2px;overflow:hidden;position:relative}
+#血条填充{height:100%;background:linear-gradient(90deg,#ff3333,#ff6644);border-radius:2px;transition:width .3s;box-shadow:0 0 6px #ff3333}
+#盔甲条背景{width:100px;height:3px;background:rgba(255,255,255,.12);border-radius:2px;overflow:hidden}
+#盔甲条填充{height:100%;background:linear-gradient(90deg,#00aaff,#44ccff);border-radius:2px;transition:width .3s}
+
+/* 右下 - 弹药 */
+#右下{position:absolute;bottom:110px;right:160px;text-align:right}
+@media(max-width:768px){#右下{bottom:170px;right:12px}}
+.弹药当前{font-family:'Barlow Condensed',sans-serif;font-size:52px;font-weight:800;color:#fff;line-height:1;text-shadow:0 2px 12px rgba(0,0,0,.9)}
+.弹药备用{font-family:'Barlow Condensed',sans-serif;font-size:20px;font-weight:600;color:rgba(255,255,255,.45);margin-top:-4px}
+.武器名{font-size:11px;letter-spacing:3px;color:rgba(255,255,255,.3);text-transform:uppercase;margin-bottom:2px}
+#换弹进度容器{margin-top:5px;display:none}
+#换弹进度条{width:120px;height:3px;background:rgba(255,255,255,.1);border-radius:2px;margin-left:auto}
+#换弹进度填{height:100%;background:var(--橙);border-radius:2px;box-shadow:0 0 6px var(--橙)}
+
+/* 顶部中央 */
+#顶部中央{position:absolute;top:0;left:0;right:0;height:50px;
+  background:linear-gradient(180deg,rgba(0,0,0,.6) 0%,transparent 100%);
+  display:flex;align-items:center;justify-content:space-between;padding:10px 20px}
+#顶部左{display:flex;flex-direction:column;gap:1px}
+#顶部右{display:flex;flex-direction:column;align-items:flex-end;gap:1px}
+.hud标{font-size:9px;letter-spacing:3px;color:rgba(255,255,255,.3);text-transform:uppercase}
+.hud值{font-family:'Barlow Condensed',sans-serif;font-size:20px;font-weight:700;color:#fff;line-height:1}
+.hud值.金{color:var(--金);text-shadow:0 0 8px rgba(255,215,0,.4)}
+#游戏标题区{text-align:center}
+#游戏大标题{font-family:'Barlow Condensed',sans-serif;font-size:13px;font-weight:800;letter-spacing:8px;color:rgba(255,255,255,.2);text-transform:uppercase}
+
+/* 换弹提示 */
+#换弹提示{position:fixed;bottom:135px;left:50%;transform:translateX(-50%);
+  font-family:'Barlow Condensed',sans-serif;font-size:14px;font-weight:700;letter-spacing:4px;
+  color:var(--橙);text-shadow:0 0 10px var(--橙);pointer-events:none;display:none;z-index:20;text-transform:uppercase}
+@media(max-width:768px){#换弹提示{bottom:195px}}
+
+/* 击杀信息 */
+#击杀栏{position:fixed;top:60px;right:16px;display:flex;flex-direction:column;gap:3px;z-index:16;pointer-events:none;width:220px}
+.击杀条目{display:flex;align-items:center;gap:6px;padding:4px 8px;background:rgba(0,0,0,.65);backdrop-filter:blur(4px);border-left:2px solid var(--红);animation:killFade 3.5s forwards;font-size:12px;color:rgba(255,255,255,.8)}
+@keyframes killFade{0%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0;transform:translateX(12px)}}
+.击杀图标{font-size:10px}
+
+/* 伤害数字 */
+.伤害数字{position:fixed;font-family:'Barlow Condensed',sans-serif;font-size:18px;font-weight:800;
+  color:#ff4444;text-shadow:0 0 8px #ff2200,0 2px 4px rgba(0,0,0,.9);pointer-events:none;z-index:22;
+  animation:damageRise .9s forwards}
+.伤害数字.暴击{font-size:24px;color:#ffd700;text-shadow:0 0 12px #ffaa00,0 2px 4px rgba(0,0,0,.9)}
+@keyframes damageRise{0%{opacity:1;transform:translateY(0)scale(1.2)}100%{opacity:0;transform:translateY(-55px)scale(.8)}}
+
+/* 语音字幕 */
+#语音字幕{position:fixed;bottom:125px;left:50%;transform:translateX(-50%);
+  background:rgba(0,0,0,.75);backdrop-filter:blur(8px);
+  padding:6px 16px;font-size:13px;color:rgba(255,220,100,.9);letter-spacing:.5px;
+  border-radius:2px;z-index:16;pointer-events:none;opacity:0;transition:opacity .3s;
+  max-width:340px;text-align:center;border-bottom:1px solid rgba(255,170,0,.3)}
+#语音字幕.显示{opacity:1}
+@media(max-width:768px){#语音字幕{bottom:180px}}
+
+/* 敌人血条层（3D投影） */
+#敌人血条层{position:fixed;inset:0;pointer-events:none;z-index:14}
+.敌血条{position:absolute;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:2px}
+.敌血名称{font-family:'Rajdhani',sans-serif;font-size:10px;font-weight:600;letter-spacing:1px;color:rgba(255,255,255,.7);white-space:nowrap;text-shadow:0 1px 3px rgba(0,0,0,1)}
+.敌血底{width:48px;height:4px;background:rgba(0,0,0,.6);border-radius:2px;border:1px solid rgba(255,255,255,.1)}
+.敌血填{height:100%;border-radius:2px;transition:width .25s}
+
+/* 波次公告 */
+#波次公告{position:fixed;top:35%;left:50%;transform:translate(-50%,-50%);
+  font-family:'Barlow Condensed',sans-serif;font-size:48px;font-weight:800;text-transform:uppercase;
+  color:#fff;text-shadow:0 0 40px rgba(255,150,0,.8),0 4px 0 rgba(0,0,0,.5);letter-spacing:8px;
+  pointer-events:none;z-index:50;opacity:0;transition:opacity .4s}
+#波次公告.显示{opacity:1}
+#波次副标{position:fixed;top:42%;left:50%;transform:translate(-50%,-50%);
+  font-family:'Rajdhani',sans-serif;font-size:16px;letter-spacing:6px;color:rgba(255,180,0,.6);
+  pointer-events:none;z-index:50;opacity:0;transition:opacity .4s .1s;text-transform:uppercase}
+#波次副标.显示{opacity:1}
+
+/* 小地图 */
+#小地图容器{position:fixed;bottom:110px;left:50%;transform:translateX(-50%);pointer-events:none;z-index:16}
+@media(max-width:768px){#小地图容器{bottom:170px}}
+#小地图外框{width:90px;height:90px;border-radius:50%;overflow:hidden;
+  border:1px solid rgba(255,255,255,.15);box-shadow:0 0 0 1px rgba(0,0,0,.5),0 4px 16px rgba(0,0,0,.5)}
+#小地图画布{width:90px;height:90px;border-radius:50%}
+.地图北标{position:absolute;top:-14px;left:50%;transform:translateX(-50%);
+  font-size:9px;letter-spacing:2px;color:rgba(255,255,255,.35);font-family:'Rajdhani',sans-serif}
+
+/* ── 移动端摇杆 ── */
+#移动控制层{position:fixed;inset:0;pointer-events:none;z-index:25;display:none}
+@media(max-width:768px){#移动控制层{display:block}}
+.摇杆底座{position:absolute;width:120px;height:120px;border-radius:50%;
+  background:rgba(255,255,255,.06);border:1.5px solid rgba(255,255,255,.15);
+  pointer-events:all;touch-action:none}
+.摇杆帽{position:absolute;width:50px;height:50px;border-radius:50%;
+  background:radial-gradient(circle at 35% 35%,rgba(255,255,255,.25),rgba(255,255,255,.08));
+  border:1.5px solid rgba(255,255,255,.25);
+  top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none;
+  box-shadow:0 4px 12px rgba(0,0,0,.4)}
+#左摇杆底座{bottom:18px;left:18px}
+#右摇杆底座{bottom:18px;right:18px}
+/* 开火键 */
+#开火按钮{position:absolute;bottom:28px;right:160px;width:72px;height:72px;border-radius:50%;
+  background:radial-gradient(circle at 40% 35%,rgba(255,60,60,.45),rgba(180,0,0,.3));
+  border:2px solid rgba(255,80,80,.4);pointer-events:all;touch-action:none;
+  display:flex;align-items:center;justify-content:center;
+  font-family:'Barlow Condensed',sans-serif;font-size:13px;font-weight:800;letter-spacing:2px;
+  color:rgba(255,255,255,.85);text-transform:uppercase;
+  box-shadow:0 4px 20px rgba(200,0,0,.35),inset 0 1px rgba(255,255,255,.15)}
+#开火按钮.按下{background:radial-gradient(circle at 40% 35%,rgba(255,100,100,.6),rgba(220,0,0,.45));transform:scale(.94)}
+#换弹按钮{position:absolute;bottom:105px;right:168px;width:48px;height:48px;border-radius:50%;
+  background:rgba(255,170,0,.15);border:1.5px solid rgba(255,170,0,.35);pointer-events:all;touch-action:none;
+  display:flex;align-items:center;justify-content:center;
+  font-family:'Barlow Condensed',sans-serif;font-size:10px;font-weight:700;letter-spacing:1px;
+  color:rgba(255,170,0,.85);text-transform:uppercase}
+#生成按钮移动{position:absolute;top:18px;right:18px;width:42px;height:42px;border-radius:8px;
+  background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.15);pointer-events:all;touch-action:none;
+  display:flex;align-items:center;justify-content:center;font-size:18px}
+
+/* ── AI生成面板 ── */
+#生成面板{position:fixed;right:0;top:0;bottom:0;width:270px;
+  background:rgba(8,9,14,.97);backdrop-filter:blur(12px);
+  border-left:1px solid rgba(255,255,255,.08);
+  z-index:40;transform:translateX(100%);transition:transform .3s cubic-bezier(.4,0,.2,1);
+  display:flex;flex-direction:column;overflow:hidden;pointer-events:all}
+#生成面板.打开{transform:translateX(0)}
+.面板头部{padding:16px;border-bottom:1px solid rgba(255,255,255,.06);
+  display:flex;justify-content:space-between;align-items:center}
+.面板头部标题{font-family:'Barlow Condensed',sans-serif;font-size:14px;font-weight:700;
+  letter-spacing:3px;color:rgba(255,255,255,.7);text-transform:uppercase}
+.关闭按钮{background:none;border:none;color:rgba(255,255,255,.3);cursor:pointer;font-size:18px;line-height:1;padding:2px}
+.面板区块{padding:14px 16px;border-bottom:1px solid rgba(255,255,255,.04)}
+.面板小标{font-size:9px;letter-spacing:2px;color:rgba(255,255,255,.3);margin-bottom:7px;text-transform:uppercase;font-family:'Rajdhani',sans-serif}
+textarea.提示词框{width:100%;height:56px;background:rgba(255,255,255,.04);
+  border:1px solid rgba(255,255,255,.1);color:rgba(255,255,255,.8);
+  padding:8px 10px;font-family:'Rajdhani',sans-serif;font-size:12px;
+  border-radius:4px;outline:none;resize:none}
+textarea.提示词框::placeholder{color:rgba(255,255,255,.18)}
+textarea.提示词框:focus{border-color:rgba(255,255,255,.25);background:rgba(255,255,255,.06)}
+select.难度下拉{width:100%;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);
+  color:rgba(255,255,255,.8);padding:6px 10px;font-family:'Rajdhani',sans-serif;
+  font-size:12px;border-radius:4px;outline:none;margin-top:6px}
+select.难度下拉 option{background:#0d0e14}
+.面板按钮{width:100%;margin-top:6px;padding:9px;border-radius:4px;
+  border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);
+  color:rgba(255,255,255,.8);font-family:'Barlow Condensed',sans-serif;
+  font-size:12px;font-weight:700;letter-spacing:3px;cursor:pointer;
+  transition:all .18s;text-transform:uppercase}
+.面板按钮:hover{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.25)}
+.面板按钮.危{border-color:rgba(255,60,60,.3);color:rgba(255,100,100,.9)}
+.面板按钮.危:hover{background:rgba(255,50,50,.12)}
+.面板按钮.橙{border-color:rgba(255,150,0,.3);color:rgba(255,180,0,.9)}
+.面板按钮.橙:hover{background:rgba(255,150,0,.12)}
+#生成状态文字{font-size:10px;color:rgba(255,170,0,.8);margin-top:5px;min-height:14px;letter-spacing:1px;font-family:'Rajdhani',sans-serif}
+#敌人卡片列表{flex:1;overflow-y:auto;padding:8px 14px}
+#敌人卡片列表::-webkit-scrollbar{width:3px}
+#敌人卡片列表::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1)}
+.敌人卡片{padding:8px 10px;border:1px solid rgba(255,255,255,.07);border-radius:4px;
+  margin-bottom:5px;background:rgba(255,255,255,.02);animation:cardEntry .3s ease}
+@keyframes cardEntry{from{opacity:0;transform:translateX(12px)}to{opacity:1;transform:none}}
+.敌卡名称{font-family:'Barlow Condensed',sans-serif;font-size:13px;font-weight:700;
+  letter-spacing:1px;margin-bottom:3px}
+.敌卡属性{font-size:10px;color:rgba(255,255,255,.35);line-height:1.8;font-family:'Rajdhani',sans-serif}
+.敌卡血条背{height:2px;background:rgba(255,255,255,.08);border-radius:1px;margin-top:4px}
+.敌卡血条填{height:100%;border-radius:1px;transition:width .3s}
+
+/* 侧边标签 */
+#侧边标签{position:fixed;right:0;top:50%;transform:translateY(-50%);
+  background:rgba(8,9,14,.9);border:1px solid rgba(255,255,255,.08);border-right:none;
+  color:rgba(255,255,255,.4);font-family:'Barlow Condensed',sans-serif;font-size:9px;
+  font-weight:700;letter-spacing:3px;padding:12px 6px;cursor:pointer;z-index:38;
+  pointer-events:all;writing-mode:vertical-rl;transition:all .2s;text-transform:uppercase}
+#侧边标签:hover{color:rgba(255,255,255,.7);background:rgba(20,22,30,.95)}
+
+/* ── 开始界面 ── */
+#开始界面{position:fixed;inset:0;z-index:100;pointer-events:all;
+  background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden}
+#开始背景{position:absolute;inset:0;background:
+  radial-gradient(ellipse at 20% 50%,rgba(255,80,0,.08)0%,transparent 60%),
+  radial-gradient(ellipse at 80% 50%,rgba(0,100,255,.06)0%,transparent 60%),
+  linear-gradient(180deg,#000 0%,#050810 100%);z-index:0}
+#开始内容{position:relative;z-index:1;text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px}
+.开始标志{width:3px;height:60px;background:linear-gradient(180deg,transparent,var(--橙),transparent);margin:0 auto 8px}
+#主标题{font-family:'Barlow Condensed',sans-serif;font-size:72px;font-weight:800;
+  color:#fff;letter-spacing:14px;text-transform:uppercase;line-height:.9;
+  text-shadow:0 0 80px rgba(255,120,0,.25),0 4px 0 rgba(0,0,0,.8)}
+#副标题{font-family:'Rajdhani',sans-serif;font-size:12px;letter-spacing:6px;
+  color:rgba(255,255,255,.25);text-transform:uppercase;margin-top:4px}
+.技术标签{display:flex;gap:8px;margin-top:4px;justify-content:center}
+.技标{font-size:8px;letter-spacing:2px;padding:3px 8px;border:1px solid rgba(255,255,255,.1);
+  color:rgba(255,255,255,.2);border-radius:2px;font-family:'Rajdhani',sans-serif;text-transform:uppercase}
+.操控说明{display:flex;gap:14px;margin:8px 0}
+.操控项{text-align:center}
+.操控键{display:block;font-family:'Barlow Condensed',sans-serif;font-size:12px;font-weight:600;
+  background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.15);
+  padding:4px 10px;border-radius:3px;color:rgba(255,255,255,.55);letter-spacing:1px;text-transform:uppercase}
+.操控说明文{display:block;font-size:8px;color:rgba(255,255,255,.2);margin-top:3px;
+  letter-spacing:2px;font-family:'Rajdhani',sans-serif;text-transform:uppercase}
+#开始按钮{margin-top:12px;padding:14px 64px;background:transparent;
+  border:2px solid rgba(255,255,255,.4);color:#fff;
+  font-family:'Barlow Condensed',sans-serif;font-size:18px;font-weight:800;
+  letter-spacing:6px;cursor:pointer;border-radius:2px;text-transform:uppercase;
+  transition:all .3s;position:relative;overflow:hidden}
+#开始按钮::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,120,0,.15),rgba(255,60,0,.05));opacity:0;transition:opacity .3s}
+#开始按钮:hover{border-color:rgba(255,255,255,.8);text-shadow:0 0 20px rgba(255,255,255,.5)}
+#开始按钮:hover::before{opacity:1}
+.分割线{width:1px;height:40px;background:linear-gradient(180deg,transparent,rgba(255,255,255,.2),transparent)}
+
+/* ── 死亡界面 ── */
+#死亡界面{position:fixed;inset:0;background:rgba(0,0,0,.92);display:none;
+  flex-direction:column;align-items:center;justify-content:center;gap:12px;
+  z-index:100;pointer-events:all;backdrop-filter:blur(8px)}
+#死亡标题{font-family:'Barlow Condensed',sans-serif;font-size:64px;font-weight:800;
+  color:var(--红);text-shadow:0 0 60px rgba(255,0,0,.5),0 4px 0 rgba(0,0,0,.8);letter-spacing:6px;text-transform:uppercase}
+.死亡数据{font-family:'Rajdhani',sans-serif;font-size:16px;letter-spacing:3px;
+  color:rgba(255,255,255,.45);text-transform:uppercase}
+.死亡数据 span{color:rgba(255,255,255,.8);font-weight:700}
+#重新部署按钮{margin-top:14px;padding:13px 52px;background:transparent;
+  border:2px solid rgba(255,50,50,.5);color:rgba(255,100,100,.9);
+  font-family:'Barlow Condensed',sans-serif;font-size:16px;font-weight:800;
+  letter-spacing:5px;cursor:pointer;border-radius:2px;text-transform:uppercase;transition:all .3s}
+#重新部署按钮:hover{background:rgba(255,30,30,.12);border-color:rgba(255,80,80,.8);box-shadow:0 0 30px rgba(255,0,0,.2)}
+</style>
+</head>
+<body>
+
+<canvas id="游戏画布"></canvas>
+
+<!-- 后处理视觉层 -->
+<div id="效果层"></div>
+<div id="色差"></div>
+<div id="受击覆盖"></div>
+<div id="低血量"></div>
+<div id="运动模糊"></div>
+
+<!-- 准星 -->
+<div id="准星">
+  <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+    <line class="准-主" x1="16" y1="2" x2="16" y2="10" stroke="white" stroke-width="1.5" opacity=".85"/>
+    <line class="准-主" x1="16" y1="22" x2="16" y2="30" stroke="white" stroke-width="1.5" opacity=".85"/>
+    <line class="准-主" x1="2" y1="16" x2="10" y2="16" stroke="white" stroke-width="1.5" opacity=".85"/>
+    <line class="准-主" x1="22" y1="16" x2="30" y2="16" stroke="white" stroke-width="1.5" opacity=".85"/>
+    <circle cx="16" cy="16" r="2" fill="none" stroke="white" stroke-width="1" opacity=".6"/>
+  </svg>
+</div>
+
+<!-- 主HUD -->
+<div id="hud">
+  <div id="左下">
+    <div class="hud血量组">
+      <svg class="hud血量图标" viewBox="0 0 24 24" fill="none">
+        <path d="M12 21.35L10.55 20.03C5.4 15.36 2 12.27 2 8.5 2 5.41 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.08C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.41 22 8.5c0 3.77-3.4 6.86-8.55 11.53L12 21.35z" fill="rgba(255,60,60,.7)"/>
+      </svg>
+      <span class="状态数值" id="血量数值">100</span>
+    </div>
+    <div id="血条组">
+      <div id="血条背景"><div id="血条填充" style="width:100%"></div></div>
+      <div id="盔甲条背景"><div id="盔甲条填充" style="width:85%"></div></div>
+    </div>
+  </div>
+  <div id="右下">
+    <div class="武器名">M4A1 Carbine</div>
+    <div class="弹药当前" id="弹药数值">30</div>
+    <div class="弹药备用" id="备弹数值">/ 90</div>
+    <div id="换弹进度容器"><div id="换弹进度条"><div id="换弹进度填" style="width:0%"></div></div></div>
+  </div>
+  <div id="顶部中央">
+    <div id="顶部左">
+      <div class="hud标">Wave</div>
+      <div class="hud值" id="波次值">01</div>
+    </div>
+    <div id="游戏标题区"><div id="游戏大标题">AI Warzone</div></div>
+    <div id="顶部右">
+      <div class="hud标">Score</div>
+      <div class="hud值 金" id="得分值">0</div>
+    </div>
+  </div>
+</div>
+
+<!-- 换弹提示 -->
+<div id="换弹提示">⟳ Reloading...</div>
+<!-- 击杀信息 -->
+<div id="击杀栏"></div>
+<!-- 语音字幕 -->
+<div id="语音字幕"></div>
+<!-- 敌人血条层 -->
+<div id="敌人血条层"></div>
+<!-- 波次公告 -->
+<div id="波次公告"></div>
+<div id="波次副标"></div>
+
+<!-- 小地图 -->
+<div id="小地图容器">
+  <div class="地图北标">N</div>
+  <div id="小地图外框"><canvas id="小地图画布"></canvas></div>
+</div>
+
+<!-- ── 移动端虚拟摇杆 ── -->
+<div id="移动控制层">
+  <div class="摇杆底座" id="左摇杆底座"><div class="摇杆帽" id="左摇杆帽"></div></div>
+  <div class="摇杆底座" id="右摇杆底座"><div class="摇杆帽" id="右摇杆帽"></div></div>
+  <div id="开火按钮">FIRE</div>
+  <div id="换弹按钮">RELOAD</div>
+  <div id="生成按钮移动" onclick="切换面板()">⚙</div>
+</div>
+
+<!-- AI生成面板 -->
+<div id="生成面板">
+  <div class="面板头部">
+    <span class="面板头部标题">AI Creature Spawner</span>
+    <button class="关闭按钮" onclick="切换面板()">✕</button>
+  </div>
+  <div class="面板区块">
+    <div class="面板小标">Spawn Prompt (Meshy AI)</div>
+    <textarea class="提示词框" id="提示词输入" placeholder="e.g. cyberpunk demon soldier with plasma cannon..."></textarea>
+    <select class="难度下拉" id="难度选择">
+      <option value="easy">Easy</option>
+      <option value="normal" selected>Normal</option>
+      <option value="hard">Hard</option>
+      <option value="nightmare">Nightmare</option>
+    </select>
+    <button class="面板按钮 危" onclick="接口生成()">⚡ Spawn Creature</button>
+    <button class="面板按钮" onclick="生成波次()">💀 Spawn Wave</button>
+    <button class="面板按钮 橙" onclick="生成首领()">👹 Spawn Boss</button>
+    <div id="生成状态文字"></div>
+  </div>
+  <div class="面板小标" style="padding:10px 16px 0">Active Enemies</div>
+  <div id="敌人卡片列表"></div>
+</div>
+<button id="侧边标签" onclick="切换面板()">AI Spawner</button>
+
+<!-- 开始界面 -->
+<div id="开始界面">
+  <div id="开始背景"></div>
+  <div id="开始内容">
+    <div class="开始标志"></div>
+    <div id="主标题">AI<br>WARZONE</div>
+    <div id="副标题">Next-Gen AI Combat Engine</div>
+    <div class="技术标签">
+      <span class="技标">Three.js</span>
+      <span class="技标">WebGL 2.0</span>
+      <span class="技标">Meshy AI</span>
+      <span class="技标">GPT NPC</span>
+    </div>
+    <div class="操控说明" id="桌面操控">
+      <div class="操控项"><span class="操控键">WASD</span><span class="操控说明文">Move</span></div>
+      <div class="操控项"><span class="操控键">Mouse</span><span class="操控说明文">Aim</span></div>
+      <div class="操控项"><span class="操控键">LMB</span><span class="操控说明文">Fire</span></div>
+      <div class="操控项"><span class="操控键">R</span><span class="操控说明文">Reload</span></div>
+      <div class="操控项"><span class="操控键">TAB</span><span class="操控说明文">Spawner</span></div>
+    </div>
+    <button id="开始按钮" onclick="开始游戏()">▶ DEPLOY</button>
+  </div>
+</div>
+
+<!-- 死亡界面 -->
+<div id="死亡界面">
+  <div id="死亡标题">KIA</div>
+  <div class="死亡数据">Score <span id="结算得分">0</span></div>
+  <div class="死亡数据">Kills <span id="结算击杀">0</span></div>
+  <div class="死亡数据">Wave <span id="结算波次">1</span></div>
+  <button id="重新部署按钮" onclick="开始游戏()">↺ REDEPLOY</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
+<script>
+'use strict';
+// ─── 接口地址（Render同源）
+const 接口地址 = '';
+
+// ══════════════════════════════════════════════════════════════
+//  AAA 资源加载
+// ══════════════════════════════════════════════════════════════
+const gltf加载器 = new THREE.GLTFLoader();
+let 士兵模型母版 = null;
+let 士兵动画母版 = [];
+let 模型已就绪 = false;
+
+gltf加载器.load('https://raw.githubusercontent.com/mrdoob/three.js/master/examples/models/gltf/Soldier.glb', (gltf) => {
+  士兵模型母版 = gltf.scene;
+  士兵动画母版 = gltf.animations;
+  模型已就绪 = true;
+  console.log('AAA Soldier Model Loaded');
+  // 预处理母版：开启阴影
+  士兵模型母版.traverse(子 => { if (子.isMesh) { 子.castShadow = true; 子.receiveShadow = true; } });
+}, undefined, (error) => {
+  console.error('Failed to load AAA model:', error);
+});
+
+// ══════════════════════════════════════════════════════════════
+//  渲染器初始化 - WebGL2优先，回退WebGL1
+// ══════════════════════════════════════════════════════════════
+const 画布 = document.getElementById('游戏画布');
+const 渲染器 = new THREE.WebGLRenderer({ canvas: 画布, antialias: true, powerPreference: 'high-performance', alpha: false });
+渲染器.setPixelRatio(Math.min(devicePixelRatio, 2));
+渲染器.setSize(innerWidth, innerHeight);
+渲染器.shadowMap.enabled = true;
+渲染器.shadowMap.type = THREE.PCFSoftShadowMap;
+渲染器.outputEncoding = THREE.sRGBEncoding;
+渲染器.toneMapping = THREE.ACESFilmicToneMapping;
+渲染器.toneMappingExposure = 1.1;
+渲染器.physicallyCorrectLights = true;
+
+const 场景 = new THREE.Scene();
+场景.background = new THREE.Color(0x0a0c12);
+场景.fog = new THREE.FogExp2(0x080a0f, 0.02);
+
+const 相机 = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.05, 350);
+相机.rotation.order = 'YXZ';
+
+window.addEventListener('resize', () => {
+  相机.aspect = innerWidth / innerHeight;
+  相机.updateProjectionMatrix();
+  渲染器.setSize(innerWidth, innerHeight);
+});
+
+// ══════════════════════════════════════════════════════════════
+//  程序化纹理生成（AAA效果无需外部图片）
+// ══════════════════════════════════════════════════════════════
+function 生成混凝土纹理(宽 = 256, 高 = 256, 底色 = '#1a1e24', 变化 = 0.06) {
+  const 画布 = document.createElement('canvas');
+  画布.width = 宽; 画布.height = 高;
+  const ctx = 画布.getContext('2d');
+  const 底RGB = parseInt(底色.slice(1), 16);
+  const r0 = (底RGB >> 16) & 255, g0 = (底RGB >> 8) & 255, b0 = 底RGB & 255;
+  const 像素 = ctx.createImageData(宽, 高);
+  const d = 像素.data;
+  // 柏林噪声近似：多层随机
+  for (let 像y = 0; 像y < 高; 像y++) {
+    for (let 像x = 0; 像x < 宽; 像x++) {
+      const 索 = (像y * 宽 + 像x) * 4;
+      const 噪声 = (Math.sin(像x * 0.13 + 像y * 0.07) * 0.5 +
+                   Math.sin(像x * 0.05 + 像y * 0.19) * 0.3 +
+                   Math.random() * 0.2) * 变化;
+      d[索]   = Math.min(255, r0 + 噪声 * 255);
+      d[索+1] = Math.min(255, g0 + 噪声 * 255);
+      d[索+2] = Math.min(255, b0 + 噪声 * 255);
+      d[索+3] = 255;
+    }
+  }
+  ctx.putImageData(像素, 0, 0);
+  // 裂缝
+  ctx.strokeStyle = `rgba(0,0,0,0.15)`;
+  for (let 裂i = 0; 裂i < 6; 裂i++) {
+    ctx.beginPath(); ctx.lineWidth = Math.random() * 1.5 + .5;
+    ctx.moveTo(Math.random() * 宽, Math.random() * 高);
+    ctx.lineTo(Math.random() * 宽, Math.random() * 高);
+    ctx.stroke();
+  }
+  const 纹理 = new THREE.CanvasTexture(画布);
+  纹理.wrapS = 纹理.wrapT = THREE.RepeatWrapping;
+  return 纹理;
+}
+
+function 生成金属纹理() {
+  const 画布 = document.createElement('canvas');
+  画布.width = 128; 画布.height = 128;
+  const ctx = 画布.getContext('2d');
+  const 渐变 = ctx.createLinearGradient(0, 0, 128, 128);
+  渐变.addColorStop(0, '#1c2028'); 渐变.addColorStop(.5, '#2a3040'); 渐变.addColorStop(1, '#181c22');
+  ctx.fillStyle = 渐变; ctx.fillRect(0, 0, 128, 128);
+  for (let 划i = 0; 划i < 30; 划i++) {
+    ctx.strokeStyle = `rgba(255,255,255,${Math.random() * .04})`;
+    ctx.lineWidth = .5; ctx.beginPath();
+    const 起y = Math.random() * 128;
+    ctx.moveTo(0, 起y); ctx.lineTo(128, 起y + (Math.random() - .5) * 20); ctx.stroke();
+  }
+  const 纹理 = new THREE.CanvasTexture(画布);
+  纹理.wrapS = 纹理.wrapT = THREE.RepeatWrapping;
+  return 纹理;
+}
+
+function 生成地面纹理() {
+  const 画布 = document.createElement('canvas');
+  画布.width = 512; 画布.height = 512;
+  const ctx = 画布.getContext('2d');
+  ctx.fillStyle = '#0e1118'; ctx.fillRect(0, 0, 512, 512);
+  // 沥青纹理
+  const 像素 = ctx.createImageData(512, 512);
+  const d = 像素.data;
+  for (let 像i = 0; 像i < d.length; 像i += 4) {
+    const 噪 = Math.random() * 8;
+    d[像i] = 12 + 噪; d[像i+1] = 14 + 噪; d[像i+2] = 18 + 噪; d[像i+3] = 255;
+  }
+  ctx.putImageData(像素, 0, 0);
+  // 道路线
+  ctx.strokeStyle = 'rgba(80,90,100,0.3)'; ctx.lineWidth = 2;
+  for (let 线i = 0; 线i < 512; 线i += 64) {
+    ctx.beginPath(); ctx.moveTo(线i, 0); ctx.lineTo(线i, 512); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, 线i); ctx.lineTo(512, 线i); ctx.stroke();
+  }
+  const 纹理 = new THREE.CanvasTexture(画布);
+  纹理.wrapS = 纹理.wrapT = THREE.RepeatWrapping;
+  纹理.repeat.set(12, 12);
+  return 纹理;
+}
+
+// 纹理缓存
+const 混凝土纹理 = 生成混凝土纹理(256, 256, '#1a1e24', 0.07);
+混凝土纹理.repeat.set(3, 3);
+const 暗混凝土纹理 = 生成混凝土纹理(256, 256, '#141820', 0.05);
+暗混凝土纹理.repeat.set(2, 4);
+const 金属纹理 = 生成金属纹理();
+const 地面纹理 = 生成地面纹理();
+
+// ══════════════════════════════════════════════════════════════
+//  灯光系统 - 物理PBR照明
+// ══════════════════════════════════════════════════════════════
+// 环境光（极低，让阴影有深度）
+场景.add(new THREE.AmbientLight(0x0d1520, 0.6));
+
+// 主方向光（月光）
+const 月光 = new THREE.DirectionalLight(0x8899cc, 1.2);
+月光.position.set(40, 80, 30);
+月光.castShadow = true;
+月光.shadow.mapSize.set(4096, 4096);
+月光.shadow.camera.left = -90; 月光.shadow.camera.right = 90;
+月光.shadow.camera.top = 90;   月光.shadow.camera.bottom = -90;
+月光.shadow.camera.far = 220;  月光.shadow.bias = -0.0003;
+月光.shadow.normalBias = 0.05;
+场景.add(月光);
+
+// 半球光（天空/地面反弹）
+const 半球光 = new THREE.HemisphereLight(0x1a2840, 0x0a0c08, 0.4);
+场景.add(半球光);
+
+// 橙色火焰效果光（战场氛围）
+const 火光1 = new THREE.PointLight(0xff6600, 3.5, 22);
+火光1.position.set(-28, 1.5, -28); 场景.add(火光1);
+const 火光2 = new THREE.PointLight(0xff4400, 2.8, 18);
+火光2.position.set(28, 1.5, 28); 场景.add(火光2);
+
+// 路灯（钠灯黄色）
+const 路灯坐标 = [[-30,-30],[30,-30],[-30,30],[30,30],[0,-20],[0,20],[-20,0],[20,0]];
+for (const [路x, 路z] of 路灯坐标) {
+  const 灯 = new THREE.PointLight(0xffcc66, 1.8, 30);
+  灯.position.set(路x, 6, 路z); 场景.add(灯);
+  // 灯柱几何
+  const 柱 = new THREE.Mesh(new THREE.CylinderGeometry(.06, .08, 7, 8),
+    new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: .8, metalness: .6, map: 金属纹理 }));
+  柱.position.set(路x, 3.5, 路z); 柱.castShadow = true; 场景.add(柱);
+  const 灯头 = new THREE.Mesh(new THREE.BoxGeometry(.8, .25, .4),
+    new THREE.MeshStandardMaterial({ color: 0x222222, roughness: .7, metalness: .7 }));
+  灯头.position.set(路x, 7.1, 路z); 场景.add(灯头);
+  const 灯泡 = new THREE.Mesh(new THREE.SphereGeometry(.12, 8, 6),
+    new THREE.MeshBasicMaterial({ color: 0xffee88 }));
+  灯泡.position.set(路x, 7.0, 路z); 场景.add(灯泡);
+}
+
+// 枪口闪光灯
+const 枪口闪光灯 = new THREE.PointLight(0xffcc44, 0, 8);
+场景.add(枪口闪光灯);
+
+// 火焰动画状态
+let 火焰时间 = 0;
+
+// ══════════════════════════════════════════════════════════════
+//  地图构建 - 战后城市环境
+// ══════════════════════════════════════════════════════════════
+const 碰撞体列表 = [];
+
+// 地面
+const 地面网格 = new THREE.Mesh(
+  new THREE.PlaneGeometry(220, 220, 1, 1),
+  new THREE.MeshStandardMaterial({ map: 地面纹理, roughness: .95, metalness: 0, color: 0xaaaaaa })
+);
+地面网格.rotation.x = -Math.PI / 2; 地面网格.receiveShadow = true; 场景.add(地面网格);
+
+// 地面网格线（战术网格）
+const 线材质 = new THREE.LineBasicMaterial({ color: 0x1a2030, transparent: true, opacity: .25 });
+for (let 格i = -50; 格i <= 50; 格i += 5) {
+  场景.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([
+    new THREE.Vector3(格i, .01, -60), new THREE.Vector3(格i, .01, 60)]), 线材质));
+  场景.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([
+    new THREE.Vector3(-60, .01, 格i), new THREE.Vector3(60, .01, 格i)]), 线材质));
+}
+
+// 建筑材质
+function 创建建筑材质(基色) {
+  const 变色纹理 = 生成混凝土纹理(256, 256, '#' + 基色.toString(16).padStart(6,'0'), 0.06);
+  变色纹理.repeat.set(3, 3);
+  return new THREE.MeshStandardMaterial({
+    map: 变色纹理, roughness: .92, metalness: .04,
+    color: 基色, bumpMap: 变色纹理, bumpScale: .3
+  });
+}
+
+// 建筑
+function 创建建筑(x, z, 宽, 高, 深, 颜色 = 0x1a1f28) {
+  const 主体 = new THREE.Mesh(new THREE.BoxGeometry(宽, 高, 深), 创建建筑材质(颜色));
+  主体.position.set(x, 高/2, z); 主体.castShadow = true; 主体.receiveShadow = true; 场景.add(主体);
+  // 屋顶板
+  const 屋顶 = new THREE.Mesh(new THREE.BoxGeometry(宽 + .4, .35, 深 + .4),
+    new THREE.MeshStandardMaterial({ color: 0x111418, roughness: .95, metalness: .1 }));
+  屋顶.position.set(x, 高 + .17, z); 场景.add(屋顶);
+  // 窗户
+  const 窗亮 = new THREE.MeshBasicMaterial({ color: Math.random() < .6 ? 0x0 : (Math.random() < .5 ? 0x332211 : 0x1a2233) });
+  const 窗边 = new THREE.MeshStandardMaterial({ color: 0x2a2e38, roughness: .8, metalness: .3 });
+  for (let 窗层 = 2.5; 窗层 < 高 - 1.5; 窗层 += 2.8) {
+    for (let 窗列 = -宽/2 + 1.2; 窗列 < 宽/2 - .8; 窗列 += 2.2) {
+      const 窗框 = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.4, .1), 窗边);
+      窗框.position.set(x + 窗列, 窗层, z + 深/2 + .01); 场景.add(窗框);
+      const 窗玻璃 = new THREE.Mesh(new THREE.PlaneGeometry(.85, 1.1), 窗亮.clone());
+      窗玻璃.position.set(x + 窗列, 窗层, z + 深/2 + .06); 场景.add(窗玻璃);
+      const 窗框2 = 窗框.clone(); 窗框2.position.set(x + 窗列, 窗层, z - 深/2 - .01); 窗框2.rotation.y = Math.PI; 场景.add(窗框2);
+    }
+  }
+  碰撞体列表.push({ 最小X: x-宽/2, 最大X: x+宽/2, 最小Z: z-深/2, 最大Z: z+深/2 });
+}
+
+// 掩体墙
+function 创建掩体(x, z, 宽, 高, 深) {
+  const 墙 = new THREE.Mesh(new THREE.BoxGeometry(宽, 高, 深),
+    new THREE.MeshStandardMaterial({ map: 混凝土纹理, roughness: .93, metalness: .02, color: 0xaaaaaa }));
+  墙.position.set(x, 高/2, z); 墙.castShadow = true; 墙.receiveShadow = true; 场景.add(墙);
+  碰撞体列表.push({ 最小X: x-宽/2, 最大X: x+宽/2, 最小Z: z-深/2, 最大Z: z+深/2 });
+}
+
+// 添加受损细节（弹孔、裂缝）
+function 添加弹孔(目标位置x, 目标位置y, 目标位置z) {
+  const 弹孔材质 = new THREE.MeshBasicMaterial({ color: 0x050608 });
+  for (let 孔i = 0; 孔i < 4; 孔i++) {
+    const 孔 = new THREE.Mesh(new THREE.CircleGeometry(.04 + Math.random() * .06, 6), 弹孔材质);
+    孔.position.set(目标位置x + (Math.random()-.5)*.8, 目标位置y + (Math.random()-.5)*.5, 目标位置z);
+    孔.rotation.y = Math.random() * Math.PI * 2; 场景.add(孔);
+  }
+}
+
+// 围墙
+创建掩体(0, -50, 110, 9, 1.4); 创建掩体(0, 50, 110, 9, 1.4);
+创建掩体(-50, 0, 1.4, 9, 110); 创建掩体(50, 0, 1.4, 9, 110);
+
+// 主要建筑群
+创建建筑(-35, -35, 24, 22, 24, 0x151c24);
+创建建筑(35, -35, 22, 17, 20, 0x1c1a22);
+创建建筑(-35, 35, 20, 15, 22, 0x181e1c);
+创建建筑(35, 35, 26, 24, 26, 0x1a1620);
+创建建筑(0, -30, 14, 12, 12, 0x1c2222);
+创建建筑(0, 30, 12, 10, 14, 0x1e1e1c);
+创建建筑(-28, 2, 12, 15, 10, 0x181e24);
+创建建筑(28, -2, 10, 13, 12, 0x1c2020);
+
+// 弹孔装饰
+添加弹孔(-50 + .72, 3, -10); 添加弹孔(-50 + .72, 5, 15);
+添加弹孔(0, 4.5, -50 + .72); 添加弹孔(20, 2, -50 + .72);
+
+// 掩体障碍
+for (const [盖x, 盖z, 盖宽, 盖深] of [
+  [-12,-12,5,2],[12,-12,2,5],[-12,12,2,5],[12,12,5,2],
+  [-20,7,3,7],[20,-7,7,3],[7,24,4,2],[-7,-24,2,4],
+  [24,15,2,5],[-24,-15,5,2],[-8,0,2,8],[8,0,2,8]
+]) 创建掩体(盖x, 盖z, 盖宽, 2.0, 盖深);
+
+// 破损车辆残骸
+function 添加车辆残骸(x, z, 旋转 = 0) {
+  const 车材质 = new THREE.MeshStandardMaterial({ map: 金属纹理, roughness: .85, metalness: .45, color: 0x2a2a2a });
+  const 车身 = new THREE.Mesh(new THREE.BoxGeometry(4.5, 1.2, 2.0), 车材质);
+  车身.position.set(x, .6, z); 车身.rotation.y = 旋转; 车身.castShadow = true; 车身.receiveShadow = true; 场景.add(车身);
+  const 车顶 = new THREE.Mesh(new THREE.BoxGeometry(2.2, .9, 1.8), 车材质);
+  车顶.position.set(x + Math.cos(旋转)*.3, 1.65, z + Math.sin(旋转)*.3); 车顶.rotation.y = 旋转; 车顶.castShadow = true; 场景.add(车顶);
+  for (const [轮x, 轮z] of [[-1.4,-1],[1.4,-1],[-1.4,1],[1.4,1]]) {
+    const 轮 = new THREE.Mesh(new THREE.CylinderGeometry(.45, .45, .28, 10),
+      new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 1 }));
+    const lx = 轮x * Math.cos(旋转) - 轮z * Math.sin(旋转);
+    const lz = 轮x * Math.sin(旋转) + 轮z * Math.cos(旋转);
+    轮.position.set(x + lx, .3, z + lz); 轮.rotation.z = Math.PI / 2; 场景.add(轮);
+  }
+  碰撞体列表.push({ 最小X: x-2.5, 最大X: x+2.5, 最小Z: z-1.2, 最大Z: z+1.2 });
+}
+
+添加车辆残骸(-14, -8, .3); 添加车辆残骸(16, 10, -.5);
+添加车辆残骸(-5, 18, 1.1); 添加车辆残骸(8, -18, .8);
+
+// 碎石堆、混凝土块
+for (let 碎i = 0; 碎i < 30; 碎i++) {
+  const 尺 = .15 + Math.random() * .55;
+  const 碎块 = new THREE.Mesh(
+    Math.random() < .55 ? new THREE.BoxGeometry(尺, 尺 * .6, 尺 * .8)
+      : new THREE.DodecahedronGeometry(尺 * .5, 0),
+    new THREE.MeshStandardMaterial({ map: 暗混凝土纹理, roughness: .97, color: 0xaaaaaa })
+  );
+  let 碎x, 碎z;
+  do { 碎x = (Math.random() - .5) * 90; 碎z = (Math.random() - .5) * 90; }
+  while (Math.hypot(碎x, 碎z) < 7);
+  碎块.position.set(碎x, 尺 * .3, 碎z); 碎块.rotation.set(Math.random() * .5, Math.random() * Math.PI * 2, Math.random() * .5);
+  碎块.castShadow = true; 碎块.receiveShadow = true; 场景.add(碎块);
+}
+
+// 火堆（战场氛围）
+function 添加火堆(x, z) {
+  const 柴 = new THREE.Mesh(new THREE.CylinderGeometry(.05, .07, 1.2, 6),
+    new THREE.MeshStandardMaterial({ color: 0x2a1a0a, roughness: 1 }));
+  柴.position.set(x, .3, z); 柴.rotation.z = .3; 场景.add(柴);
+  const 柴2 = 柴.clone(); 柴2.rotation.z = -.3; 柴2.rotation.y = .8; 场景.add(柴2);
+  const 火光 = new THREE.PointLight(0xff6600, 2.5, 12);
+  火光.position.set(x, 1, z); 场景.add(火光);
+  return 火光;
+}
+const 火堆光列表 = [添加火堆(-28, -28), 添加火堆(28, 28), 添加火堆(-28, 28), 添加火堆(28, -28)];
+
+// ══════════════════════════════════════════════════════════════
+//  玩家状态
+// ══════════════════════════════════════════════════════════════
+const 玩家位置 = new THREE.Vector3(0, 1.68, 0);
+let 偏航角 = 0, 俯仰角 = 0, 已锁定鼠标 = false;
+let 玩家血量 = 100, 玩家盔甲 = 85, 当前弹药 = 30, 备用弹药 = 90;
+let 正在换弹 = false, 换弹进度 = 0;
+let 得分 = 0, 击杀数 = 0, 波次数 = 1, 游戏运行中 = false;
+const 按键状态 = {};
+const 玩家速度 = 0.1, 玩家半径 = 0.38;
+let 摄像机震动时间 = 0, 摄像机震动强度 = 0;
+let 上次射击时间 = 0;
+// 行走摆动
+let 行走摆动计数 = 0, 行走摆动Y = 0;
+
+// ══════════════════════════════════════════════════════════════
+//  输入：键盘+鼠标
+// ══════════════════════════════════════════════════════════════
+document.addEventListener('keydown', e => {
+  按键状态[e.key.toLowerCase()] = true;
+  if (e.key === 'Tab') { e.preventDefault(); 切换面板(); }
+  if (e.key.toLowerCase() === 'r' && 游戏运行中) 开始换弹();
+});
+document.addEventListener('keyup', e => 按键状态[e.key.toLowerCase()] = false);
+document.addEventListener('pointerlockchange', () => {
+  已锁定鼠标 = document.pointerLockElement === document.body;
+});
+document.addEventListener('mousemove', e => {
+  if (!已锁定鼠标) return;
+  偏航角 -= e.movementX * 0.0015;
+  俯仰角 -= e.movementY * 0.0015;
+  俯仰角 = Math.max(-1.22, Math.min(1.22, 俯仰角));
+});
+document.addEventListener('mousedown', e => {
+  if (e.button !== 0) return;
+  if (document.getElementById('生成面板').classList.contains('打开')) return;
+  if (!已锁定鼠标 && 游戏运行中) { document.body.requestPointerLock(); return; }
+  if (已锁定鼠标 && 游戏运行中) 玩家射击();
+});
+画布.addEventListener('click', () => {
+  if (游戏运行中 && !document.getElementById('生成面板').classList.contains('打开'))
+    document.body.requestPointerLock();
+});
+
+// ══════════════════════════════════════════════════════════════
+//  移动端摇杆系统
+// ══════════════════════════════════════════════════════════════
+const 摇杆状态 = {
+  左: { 激活: false, 触摸ID: -1, 中心X: 0, 中心Y: 0, 当前X: 0, 当前Y: 0, 移动X: 0, 移动Y: 0 },
+  右: { 激活: false, 触摸ID: -1, 中心X: 0, 中心Y: 0, 当前X: 0, 当前Y: 0, 移动X: 0, 移动Y: 0 }
+};
+const 摇杆最大半径 = 35;
+
+function 初始化摇杆() {
+  const 左底 = document.getElementById('左摇杆底座');
+  const 右底 = document.getElementById('右摇杆底座');
+  const 左帽 = document.getElementById('左摇杆帽');
+  const 右帽 = document.getElementById('右摇杆帽');
+  const 开火钮 = document.getElementById('开火按钮');
+  const 换弹钮 = document.getElementById('换弹按钮');
+
+  function 处理触摸开始(事件) {
+    事件.preventDefault();
+    for (const 触摸 of 事件.changedTouches) {
+      const 矩 = 左底.getBoundingClientRect();
+      const 右矩 = 右底.getBoundingClientRect();
+      // 开火按钮
+      const 开火矩 = 开火钮.getBoundingClientRect();
+      if (触摸.clientX >= 开火矩.left && 触摸.clientX <= 开火矩.right &&
+          触摸.clientY >= 开火矩.top && 触摸.clientY <= 开火矩.bottom) {
+        if (游戏运行中) 玩家射击();
+        开火钮.classList.add('按下'); continue;
+      }
+      // 换弹按钮
+      const 换弹矩 = 换弹钮.getBoundingClientRect();
+      if (触摸.clientX >= 换弹矩.left && 触摸.clientX <= 换弹矩.right &&
+          触摸.clientY >= 换弹矩.top && 触摸.clientY <= 换弹矩.bottom) {
+        if (游戏运行中) 开始换弹(); continue;
+      }
+      // 左摇杆区域
+      if (!摇杆状态.左.激活 && 触摸.clientX < innerWidth / 2) {
+        摇杆状态.左.激活 = true; 摇杆状态.左.触摸ID = 触摸.identifier;
+        摇杆状态.左.中心X = 矩.left + 矩.width / 2; 摇杆状态.左.中心Y = 矩.top + 矩.height / 2;
+      } else if (!摇杆状态.右.激活 && 触摸.clientX >= innerWidth / 2) {
+        摇杆状态.右.激活 = true; 摇杆状态.右.触摸ID = 触摸.identifier;
+        摇杆状态.右.中心X = 右矩.left + 右矩.width / 2; 摇杆状态.右.中心Y = 右矩.top + 右矩.height / 2;
+      }
+    }
+  }
+
+  function 处理触摸移动(事件) {
+    事件.preventDefault();
+    for (const 触摸 of 事件.changedTouches) {
+      for (const [键名, 帽元素] of [['左', 左帽], ['右', 右帽]]) {
+        const 摇 = 摇杆状态[键名];
+        if (摇.激活 && 摇.触摸ID === 触摸.identifier) {
+          let 差X = 触摸.clientX - 摇.中心X;
+          let 差Y = 触摸.clientY - 摇.中心Y;
+          const 距 = Math.hypot(差X, 差Y);
+          if (距 > 摇杆最大半径) { 差X *= 摇杆最大半径/距; 差Y *= 摇杆最大半径/距; }
+          摇.移动X = 差X / 摇杆最大半径; 摇.移动Y = 差Y / 摇杆最大半径;
+          帽元素.style.transform = `translate(calc(-50% + ${差X}px), calc(-50% + ${差Y}px))`;
+        }
+      }
+    }
+  }
+
+  function 处理触摸结束(事件) {
+    事件.preventDefault();
+    for (const 触摸 of 事件.changedTouches) {
+      for (const [键名, 帽元素] of [['左', 左帽], ['右', 右帽]]) {
+        const 摇 = 摇杆状态[键名];
+        if (摇.激活 && 摇.触摸ID === 触摸.identifier) {
+          摇.激活 = false; 摇.移动X = 0; 摇.移动Y = 0;
+          帽元素.style.transform = 'translate(-50%, -50%)';
+        }
+      }
+      开火钮.classList.remove('按下');
+    }
+  }
+
+  document.addEventListener('touchstart', 处理触摸开始, { passive: false });
+  document.addEventListener('touchmove', 处理触摸移动, { passive: false });
+  document.addEventListener('touchend', 处理触摸结束, { passive: false });
+}
+初始化摇杆();
+
+// ══════════════════════════════════════════════════════════════
+//  碰撞检测
+// ══════════════════════════════════════════════════════════════
+function 检测碰撞(位置) {
+  for (const 碰 of 碰撞体列表) {
+    if (位置.x > 碰.最小X - 玩家半径 && 位置.x < 碰.最大X + 玩家半径 &&
+        位置.z > 碰.最小Z - 玩家半径 && 位置.z < 碰.最大Z + 玩家半径) return true;
+  }
+  return false;
+}
+
+// ══════════════════════════════════════════════════════════════
+//  玩家更新
+// ══════════════════════════════════════════════════════════════
+function 更新玩家(增量时间) {
+  相机.rotation.y = 偏航角;
+  相机.rotation.x = 俯仰角;
+  if (!游戏运行中) return;
+
+  // 移动输入（键盘 + 左摇杆）
+  const 前方 = new THREE.Vector3(-Math.sin(偏航角), 0, -Math.cos(偏航角));
+  const 右方 = new THREE.Vector3(Math.cos(偏航角), 0, -Math.sin(偏航角));
+  const 移动向量 = new THREE.Vector3();
+
+  // 键盘
+  if (按键状态['w'] || 按键状态['arrowup'])    移动向量.addScaledVector(前方, 玩家速度);
+  if (按键状态['s'] || 按键状态['arrowdown'])  移动向量.addScaledVector(前方, -玩家速度);
+  if (按键状态['a'] || 按键状态['arrowleft'])  移动向量.addScaledVector(右方, -玩家速度);
+  if (按键状态['d'] || 按键状态['arrowright']) 移动向量.addScaledVector(右方, 玩家速度);
+
+  // 左摇杆移动
+  if (摇杆状态.左.激活) {
+    移动向量.addScaledVector(前方, -摇杆状态.左.移动Y * 玩家速度 * 1.1);
+    移动向量.addScaledVector(右方, 摇杆状态.左.移动X * 玩家速度 * 1.1);
+  }
+  // 右摇杆旋转
+  if (摇杆状态.右.激活) {
+    偏航角 -= 摇杆状态.右.移动X * 0.035;
+    俯仰角 -= 摇杆状态.右.移动Y * 0.028;
+    俯仰角 = Math.max(-1.22, Math.min(1.22, 俯仰角));
+  }
+
+  // 行走摆动（增加真实感）
+  const 移动速率 = 移动向量.length();
+  if (移动速率 > 0.001) {
+    行走摆动计数 += 增量时间 * 8;
+    行走摆动Y = Math.sin(行走摆动计数) * 0.025;
+  } else {
+    行走摆动Y *= .85;
+  }
+
+  // 碰撞
+  const 新位置 = 玩家位置.clone().add(移动向量);
+  if (!检测碰撞(新位置)) {
+    玩家位置.copy(新位置);
+  } else {
+    const 试X = 玩家位置.clone(); 试X.x += 移动向量.x;
+    if (!检测碰撞(试X)) 玩家位置.x = 试X.x;
+    const 试Z = 玩家位置.clone(); 试Z.z += 移动向量.z;
+    if (!检测碰撞(试Z)) 玩家位置.z = 试Z.z;
+  }
+  玩家位置.x = Math.max(-47, Math.min(47, 玩家位置.x));
+  玩家位置.z = Math.max(-47, Math.min(47, 玩家位置.z));
+
+  // 相机位置（带震动+摆动）
+  if (摄像机震动时间 > 0) {
+    摄像机震动时间 -= 增量时间;
+    const 强 = 摄像机震动强度 * (摄像机震动时间 > 0 ? 1 : 0);
+    相机.position.set(
+      玩家位置.x + (Math.random()-.5)*强,
+      玩家位置.y + 行走摆动Y + (Math.random()-.5)*强*.5,
+      玩家位置.z + (Math.random()-.5)*强
+    );
+  } else {
+    相机.position.set(玩家位置.x, 玩家位置.y + 行走摆动Y, 玩家位置.z);
+  }
+
+  // 换弹进度
+  if (正在换弹) {
+    换弹进度 += 增量时间 * 1.3;
+    document.getElementById('换弹进度填').style.width = Math.min(100, 换弹进度 * 100) + '%';
+    if (换弹进度 >= 1) 完成换弹();
+  }
+}
+
+function 开始换弹() {
+  if (正在换弹 || 当前弹药 === 30 || 备用弹药 <= 0) return;
+  正在换弹 = true; 换弹进度 = 0;
+  document.getElementById('换弹进度容器').style.display = 'block';
+  document.getElementById('换弹提示').style.display = 'block';
+}
+
+function 完成换弹() {
+  const 需要 = 30 - 当前弹药, 取用 = Math.min(需要, 备用弹药);
+  当前弹药 += 取用; 备用弹药 -= 取用; 正在换弹 = false;
+  document.getElementById('换弹进度容器').style.display = 'none';
+  document.getElementById('换弹提示').style.display = 'none';
+  更新HUD();
+}
+
+// ══════════════════════════════════════════════════════════════
+//  敌人系统
+// ══════════════════════════════════════════════════════════════
+const 敌人类型表 = {
+  Soldier:  { 速度:.065, 血量:120, 伤害:20, 颜色:0x3a5040, 体型:1.1,  射速:1.8, 行为:'tactical',   皮肤色:0x8a7060 },
+  Zombie:   { 速度:.038, 血量:90,  伤害:14, 颜色:0x3a5040, 体型:1.0,  射速:2.6, 行为:'aggressive', 皮肤色:0x5a7050 },
+  Demon:    { 速度:.085, 血量:70,  伤害:35, 颜色:0x6a1818, 体型:1.05, 射速:1.5, 行为:'berserker',  皮肤色:0x882222 },
+  Robot:    { 速度:.055, 血量:180, 伤害:30, 颜色:0x2a4050, 体型:1.15, 射速:2.0, 行为:'calculated', 皮肤色:0x445566 },
+  Alien:    { 速度:.095, 血量:75,  伤害:20, 颜色:0x1a5850, 体型:.92,  射速:1.3, 行为:'flanking',   皮肤色:0x2a7868 },
+  Mutant:   { 速度:.050, 血量:220, 伤害:42, 颜色:0x5a4820, 体型:1.28, 射速:2.8, 行为:'aggressive', 皮肤色:0x6a5830 },
+  Ghost:    { 速度:.115, 血量:45,  伤害:25, 颜色:0x607888, 体型:.88,  射速:1.0, 行为:'evasive',    皮肤色:0x8090a0 },
+  Dragon:   { 速度:.060, 血量:500, 伤害:55, 颜色:0x882200, 体型:1.85, 射速:3.5, 行为:'boss',       皮肤色:0x991100 },
+};
+
+const 英文台词 = {
+  Soldier:['Contact! Open fire!','Flank left!','Suppressing fire!','Grenade out!'],
+  Zombie: ['*moaning*','BRAAAINS...','Ughhhh...'],
+  Demon:  ['YOU WILL SUFFER!','FEEL MY WRATH!','DARKNESS RISES!'],
+  Robot:  ['Target acquired.','Lethal force authorized.','Threat neutralized in 3...'],
+  Alien:  ["Xk'thara vel!",'Resistance is futile.','*clicking sounds*'],
+  Mutant: ['RAAWR!','*roaring*','KILL!'],
+  Ghost:  ["You can't see me...",'Nowhere to hide.','Behind you...'],
+  Dragon: ['YOUR BONES WILL FUEL MY FIRE!','NONE SHALL PASS!','Feel the inferno!'],
+};
+const 类型映射 = { zombie:'Zombie',soldier:'Soldier',demon:'Demon',robot:'Robot',alien:'Alien',mutant:'Mutant',ghost:'Ghost',dragon:'Dragon' };
+
+const 敌人列表 = [];
+let 敌人计数器 = 0;
+const 血条容器 = document.getElementById('敌人血条层');
+const 颜色转十六进制 = n => '#' + n.toString(16).padStart(6,'0');
+
+// ─── 构建真实感士兵模型 ───────────────────────────────────────────────────────
+function 构建士兵模型(类型名, 颜色值) {
+  if (!模型已就绪) {
+    const 组 = new THREE.Group();
+    const 盒 = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.8, 0.4), new THREE.MeshStandardMaterial({ color: 颜色值 }));
+    盒.position.y = 0.9; 组.add(盒);
+    return 组;
+  }
+  const 组 = THREE.SkeletonUtils.clone(士兵模型母版);
+  const 类型 = 敌人类型表[类型名];
+  const 尺 = 类型.体型 || 1;
+  组.scale.set(尺, 尺, 尺);
+
+  // 材质着色 & 阴影
+  组.traverse(子 => {
+    if (子.isMesh) {
+      子.castShadow = true; 子.receiveShadow = true;
+      if (子.material) {
+        子.material = 子.material.clone();
+        // 简单地通过混合颜色来区分敌人类型
+        子.material.color.lerp(new THREE.Color(颜色值), 0.45);
+        if (类型名 === 'Ghost') { 子.material.transparent = true; 子.material.opacity = 0.5; }
+        if (类型名 === 'Robot') { 子.material.metalness = 0.8; 子.material.roughness = 0.2; }
+      }
+    }
+  });
+  return 组;
+function 生成敌人(类型名 = 'Soldier', 覆盖参数 = null) {
+  const 类型数据 = 敌人类型表[类型名] || 敌人类型表['Soldier'];
+  const 角度 = Math.random() * Math.PI * 2;
+  const 距离 = 43 + Math.random() * 5;
+  const 出生X = Math.max(-46, Math.min(46, Math.cos(角度) * 距离));
+  const 出生Z = Math.max(-46, Math.min(46, Math.sin(角度) * 距离));
+  const 颜色 = 覆盖参数?.颜色 || 类型数据.颜色;
+  const 模型 = 构建士兵模型(类型名, 颜色);
+  模型.position.set(出生X, 0, 出生Z);
+  场景.add(模型);
+
+  // 动画混合器
+  let 混合器 = null;
+  let 动作集 = {};
+  if (模型已就绪) {
+    混合器 = new THREE.AnimationMixer(模型);
+    士兵动画母版.forEach(剪辑 => {
+      动作集[剪辑.name] = 混合器.clipAction(剪辑);
+    });
+    if (动作集['Idle']) 动作集['Idle'].play();
+  }
+
+  // HTML血条
+  const 血条元 = document.createElement('div');
+  血条元.className = '敌血条';
+  血条元.innerHTML = `<div class="敌血名称">${类型名}</div>
+    <div class="敌血底"><div class="敌血填" style="width:100%;background:${颜色转十六进制(颜色)}"></div></div>`;
+  血条容器.appendChild(血条元);
+
+  const 血量 = 覆盖参数?.血量 || 类型数据.血量;
+  const 敌人 = {
+    编号: ++敌人计数器, 类型名, 模型, 血条元,
+    当前血量: 血量, 最大血量: 血量,
+    混合器, 动作集, 当前动画名: 'Idle',
+    伤害: 覆盖参数?.伤害 || 类型数据.伤害,
+    速度: 覆盖参数?.速度 || 类型数据.速度,
+    颜色, 行为: 类型数据.行为,
+    射速: 类型数据.射速, 射击冷却: Math.random() * 3,
+    当前动作: 'move_toward_player',
+    行走计时: 0, 存活: true, 死亡计时: 0,
+    上次说话: 0, 台词: 英文台词[类型名] || ['...'],
+    投影发光灯: null,
+  };
+  敌人列表.push(敌人);
+  刷新敌人卡片();
+  return 敌人;
+}
+
+// ─── AI行为更新 ───────────────────────────────────────────────────────────────
+function 更新所有敌人(增量时间) {
+  for (let 索 = 敌人列表.length - 1; 索 >= 0; 索--) {
+    const 敌 = 敌人列表[索];
+    if (!敌.存活) {
+      敌.死亡计时 -= 增量时间;
+      敌.模型.scale.y = Math.max(0, 敌.死亡计时 / .35);
+      敌.模型.rotation.x = (1 - 敌.死亡计时 / .35) * 1.5;
+      if (敌.死亡计时 <= 0) { 场景.remove(敌.模型); 敌.血条元.remove(); 敌人列表.splice(索, 1); 刷新敌人卡片(); }
+      continue;
+    }
+
+    // 更新动画
+    if (敌.混合器) {
+      敌.混合器.update(增量时间);
+      const 移动速率 = 敌.速度 * 60; // 粗略转换为帧速率
+      const 目标动画 = 距离 > 2.0 ? 'Run' : 'Idle';
+      if (敌.当前动画名 !== 目标动画) {
+        const 旧动作 = 敌.动作集[敌.当前动画名];
+        const 新动作 = 敌.动作集[目标动画];
+        if (旧动作 && 新动作) {
+          旧动作.fadeOut(0.3);
+          新动作.reset().fadeIn(0.3).play();
+          敌.当前动画名 = 目标动画;
+        }
+      }
+    }
+
+    const 差X = 玩家位置.x - 敌.模型.position.x;
+    const 差Z = 玩家位置.z - 敌.模型.position.z;
+    const 距离 = Math.hypot(差X, 差Z);
+    const 朝向角 = Math.atan2(差X, 差Z);
+
+    // 平滑转向
+    const 目标旋转 = 朝向角;
+    let 当前旋转 = 敌.模型.rotation.y;
+    let 角度差 = 目标旋转 - 当前旋转;
+    if (角度差 > Math.PI) 角度差 -= Math.PI * 2;
+    if (角度差 < -Math.PI) 角度差 += Math.PI * 2;
+    敌.模型.rotation.y += 角度差 * Math.min(1, 增量时间 * 6);
+
+    // 行走摆动
+    敌.行走计时 += 增量时间 * (距离 < 3 ? 1.8 : 4);
+    敌.模型.position.y = Math.abs(Math.sin(敌.行走计时)) * .06;
+
+    const 动作 = 敌.当前动作;
+    const 移速 = 敌.速度;
+
+    function 尝试移动(新X, 新Z) {
+      const 新位 = new THREE.Vector3(新X, 0, 新Z);
+      if (!检测碰撞(新位)) { 敌.模型.position.x = 新X; 敌.模型.position.z = 新Z; return true; }
+      return false;
+    }
+
+    if (['move_toward_player','charge_player','melee_attack'].includes(动作)) {
+      if (距离 > 1.8) {
+        if (!尝试移动(敌.模型.position.x + Math.sin(朝向角)*移速, 敌.模型.position.z + Math.cos(朝向角)*移速)) {
+          const 偏转 = 朝向角 + (Math.random() < .5 ? .7 : -.7);
+          尝试移动(敌.模型.position.x + Math.sin(偏转)*移速*.5, 敌.模型.position.z + Math.cos(偏转)*移速*.5);
+        }
+      }
+    } else if (['flank_left','flank_right'].includes(动作)) {
+      const 侧角 = 朝向角 + (动作 === 'flank_left' ? .9 : -.9);
+      if (!尝试移动(敌.模型.position.x + Math.sin(侧角)*移速, 敌.模型.position.z + Math.cos(侧角)*移速) && 距离 > 10)
+        尝试移动(敌.模型.position.x + Math.sin(朝向角)*移速*.4, 敌.模型.position.z + Math.cos(朝向角)*移速*.4);
+    } else if (['retreat','move_away_player'].includes(动作)) {
+      const 逃角 = 朝向角 + Math.PI;
+      尝试移动(敌.模型.position.x + Math.sin(逃角)*移速*.8, 敌.模型.position.z + Math.cos(逃角)*移速*.8);
+    } else if (动作 === 'call_allies' || 动作 === 'summon_minions') {
+      if (Math.random() < .003 * 增量时间 * 60) {
+        const 援 = 生成敌人('Zombie');
+        援.模型.position.set(敌.模型.position.x + (Math.random()-.5)*8, 0, 敌.模型.position.z + (Math.random()-.5)*8);
+        添加击杀信息(`${敌.类型名} summoned reinforcements!`, '#ffaa00', '⚡');
+      }
+    } else if (动作 === 'take_cover' || 动作 === 'patrol') {
+      // 缓慢向侧面移动
+      const 侧 = 朝向角 + Math.PI / 2;
+      尝试移动(敌.模型.position.x + Math.sin(侧)*移速*.4, 敌.模型.position.z + Math.cos(侧)*移速*.4);
+    } else {
+      if (距离 > 4) 尝试移动(敌.模型.position.x + Math.sin(朝向角)*移速*.3, 敌.模型.position.z + Math.cos(朝向角)*移速*.3);
+    }
+
+    敌.模型.position.x = Math.max(-47, Math.min(47, 敌.模型.position.x));
+    敌.模型.position.z = Math.max(-47, Math.min(47, 敌.模型.position.z));
+
+    // 射击
+    敌.射击冷却 -= 增量时间;
+    if (敌.射击冷却 <= 0 && 距离 < 35 && 动作 !== 'retreat') {
+      敌.射击冷却 = 敌.射速 + Math.random() * 1.2;
+      敌人开火(敌);
+      const 当前时间 = Date.now();
+      if (当前时间 - 敌.上次说话 > 5500 && Math.random() < .2) {
+        敌.上次说话 = 当前时间;
+        显示语音字幕(敌.台词[Math.floor(Math.random() * 敌.台词.length)], 敌.类型名);
+      }
+    }
+
+    // 近战
+    if (距离 < 2.2 && Math.random() < .007 * 增量时间 * 60) 玩家受伤(敌.伤害 * .4);
+
+    更新敌人血条(敌);
+  }
+}
+
+// ─── 敌人弹药 ─────────────────────────────────────────────────────────────────
+const 敌人子弹列表 = [];
+function 敌人开火(敌人) {
+  const 起点 = 敌人.模型.position.clone().add(new THREE.Vector3(0, 1.3, 0));
+  const 目标 = 玩家位置.clone().add(new THREE.Vector3(
+    (Math.random()-.5)*1.6, (Math.random()-.5)*.5, (Math.random()-.5)*1.6));
+  const 方向 = 目标.sub(起点).normalize();
+  const 弹丸 = new THREE.Mesh(new THREE.SphereGeometry(.06, 5, 3),
+    new THREE.MeshBasicMaterial({ color: 0xff4400 }));
+  弹丸.position.copy(起点); 场景.add(弹丸);
+  const 弹光 = new THREE.PointLight(0xff4400, .8, 5); 弹丸.add(弹光);
+  敌人子弹列表.push({ 模型: 弹丸, 方向, 伤害: 敌人.伤害, 寿命: 2.2 });
+}
+function 更新敌人子弹(增量时间) {
+  for (let 索 = 敌人子弹列表.length - 1; 索 >= 0; 索--) {
+    const 弹 = 敌人子弹列表[索];
+    弹.模型.position.addScaledVector(弹.方向, 16 * 增量时间); 弹.寿命 -= 增量时间;
+    if (Math.hypot(弹.模型.position.x-玩家位置.x, 弹.模型.position.y-玩家位置.y, 弹.模型.position.z-玩家位置.z) < .85) {
+      玩家受伤(弹.伤害); 场景.remove(弹.模型); 敌人子弹列表.splice(索, 1);
+    } else if (弹.寿命 <= 0) { 场景.remove(弹.模型); 敌人子弹列表.splice(索, 1); }
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
+//  玩家射击 - 光线投射精确命中检测
+// ══════════════════════════════════════════════════════════════
+const 光线投射器 = new THREE.Raycaster();
+function 玩家射击() {
+  if (正在换弹) { 开始换弹(); return; }
+  if (当前弹药 <= 0) { 开始换弹(); return; }
+  const 当前时间 = Date.now();
+  if (当前时间 - 上次射击时间 < 100) return;
+  上次射击时间 = 当前时间; 当前弹药--;
+
+  // 后坐力 + 震动
+  俯仰角 -= .009;
+  摄像机震动强度 = .025; 摄像机震动时间 = .08;
+
+  // 枪口闪光
+  枪口闪光灯.intensity = 5;
+  枪口闪光灯.position.copy(玩家位置).add(
+    new THREE.Vector3(.25, -.22, -.35).applyEuler(new THREE.Euler(0, 偏航角, 0)));
+  setTimeout(() => 枪口闪光灯.intensity = 0, 45);
+
+  // 视野摆动抖动
+  document.getElementById('运动模糊').style.opacity = '.25';
+  setTimeout(() => document.getElementById('运动模糊').style.opacity = '0', 80);
+
+  // 光线投射
+  光线投射器.setFromCamera({ x: 0, y: 0 }, 相机);
+  const 可击面 = [];
+  for (const 敌 of 敌人列表) { if (敌.存活) 敌.模型.traverse(子 => { if (子.isMesh) 可击面.push(子); }); }
+  const 命中结果 = 光线投射器.intersectObjects(可击面);
+  const 远点 = 相机.position.clone().addScaledVector(相机.getWorldDirection(new THREE.Vector3()), 75);
+
+  if (命中结果.length > 0) {
+    const 命中点 = 命中结果[0].point;
+    for (const 敌 of 敌人列表) {
+      if (!敌.存活) continue;
+      let 命中了 = false;
+      敌.模型.traverse(子 => { if (子 === 命中结果[0].object) 命中了 = true; });
+      if (命中了) {
+        // 是否爆头（命中点高于敌人中心一定高度）
+        const 相对高度 = 命中点.y - 敌.模型.position.y;
+        const 是否爆头 = 相对高度 > (敌人类型表[敌.类型名]?.体型 || 1) * 1.0;
+        const 基础伤害 = 22 + Math.floor(Math.random() * 8);
+        const 最终伤害 = 是否爆头 ? Math.floor(基础伤害 * 2.2) : 基础伤害;
+        对敌人造成伤害(敌, 最终伤害, 是否爆头);
+        // 命中闪白
+        敌.模型.traverse(子 => {
+          if (子.isMesh && 子.material && 子.material.emissive !== undefined) {
+            const 原色 = 子.material.emissive.clone();
+            子.material.emissive.set(0xffffff);
+            setTimeout(() => 子.material.emissive.copy(原色), 60);
+          }
+        });
+        显示伤害数字(最终伤害, 命中点, 是否爆头);
+        // 准星变红
+        const 准星元 = document.getElementById('准星');
+        准星元.classList.add('命中'); setTimeout(() => 准星元.classList.remove('命中'), 80);
+        生成命中特效(命中点, 12, 颜色转十六进制(敌.颜色));
+        生成弹道光迹(相机.position.clone().add(new THREE.Vector3(.2,-.15,0).applyEuler(new THREE.Euler(0,偏航角,0))), 命中点);
+        break;
+      }
+    }
+  } else {
+    生成弹道光迹(相机.position.clone().add(new THREE.Vector3(.2,-.15,0).applyEuler(new THREE.Euler(0,偏航角,0))), 远点);
+  }
+  更新HUD();
+  if (当前弹药 <= 0) 开始换弹();
+}
+
+function 对敌人造成伤害(敌人, 伤害值, 爆头 = false) {
+  敌人.当前血量 -= 伤害值; 更新敌人血条(敌人); 刷新敌人卡片();
+  if (敌人.当前血量 <= 0) 消灭敌人(敌人);
+}
+
+function 消灭敌人(敌人) {
+  敌人.存活 = false; 敌人.死亡计时 = .4;
+  击杀数++; 得分 += Math.floor(敌人.最大血量 * 1.9);
+  添加击杀信息(`${敌人.类型名} eliminated`, 颜色转十六进制(敌人.颜色), '☠');
+  生成命中特效(敌人.模型.position.clone().add(new THREE.Vector3(0, 1, 0)), 22, 颜色转十六进制(敌人.颜色));
+  更新HUD();
+  if (敌人列表.filter(敌 => 敌.存活).length === 0) setTimeout(() => { 波次数++; 生成波次敌人(波次数); }, 3200);
+}
+
+function 玩家受伤(伤害值) {
+  // 先消耗盔甲
+  if (玩家盔甲 > 0) {
+    const 盔甲吸收 = Math.min(玩家盔甲, 伤害值 * .6);
+    玩家盔甲 -= 盔甲吸收; 伤害值 -= 盔甲吸收;
+  }
+  玩家血量 = Math.max(0, 玩家血量 - 伤害值);
+  更新HUD();
+  document.getElementById('受击覆盖').classList.add('亮');
+  setTimeout(() => document.getElementById('受击覆盖').classList.remove('亮'), 100);
+  摄像机震动强度 = .055; 摄像机震动时间 = .2;
+  // 低血量红色晕圈
+  document.getElementById('低血量').style.opacity = 玩家血量 < 30 ? `.${Math.floor(6 - 玩家血量/5)}` : '0';
+  if (玩家血量 <= 0) 游戏结束();
+}
+
+// ══════════════════════════════════════════════════════════════
+//  粒子系统 - 命中特效、弹道、烟尘
+// ══════════════════════════════════════════════════════════════
+const 粒子列表 = [];
+
+function 生成命中特效(位置, 数量, 颜色字符串) {
+  for (let 粒i = 0; 粒i < 数量; 粒i++) {
+    const 尺 = .03 + Math.random() * .055;
+    const 粒子 = new THREE.Mesh(
+      Math.random() < .7 ? new THREE.SphereGeometry(尺, 4, 3) : new THREE.BoxGeometry(尺*1.5, 尺*.5, 尺*.5),
+      new THREE.MeshBasicMaterial({ color: 颜色字符串, transparent: true })
+    );
+    粒子.position.copy(位置); 场景.add(粒子);
+    粒子列表.push({
+      模型: 粒子,
+      速度: new THREE.Vector3((Math.random()-.5)*10, (Math.random()+.5)*8, (Math.random()-.5)*10),
+      寿命: .4 + Math.random() * .5, 最大寿命: .9
+    });
+  }
+  // 火花拖尾
+  for (let 火i = 0; 火i < 4; 火i++) {
+    const 火花 = new THREE.Mesh(new THREE.SphereGeometry(.025, 4, 3),
+      new THREE.MeshBasicMaterial({ color: 0xffaa00, transparent: true }));
+    火花.position.copy(位置); 场景.add(火花);
+    粒子列表.push({
+      模型: 火花,
+      速度: new THREE.Vector3((Math.random()-.5)*6, (Math.random()+.2)*5, (Math.random()-.5)*6),
+      寿命: .3 + Math.random() * .3, 最大寿命: .6
+    });
+  }
+}
+
+function 生成弹道光迹(起点, 终点) {
+  const 线 = new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints([起点, 终点]),
+    new THREE.LineBasicMaterial({ color: 0xffee66, transparent: true, opacity: .55 })
+  );
+  场景.add(线);
+  粒子列表.push({ 模型: 线, 速度: new THREE.Vector3(), 寿命: .055, 最大寿命: .055, 是线条: true });
+}
+
+// 烟尘粒子（持续效果）
+function 生成烟尘(位置) {
+  for (let 烟i = 0; 烟i < 3; 烟i++) {
+    const 烟 = new THREE.Mesh(
+      new THREE.SphereGeometry(.2 + Math.random() * .3, 5, 4),
+      new THREE.MeshBasicMaterial({ color: 0x334455, transparent: true, opacity: .25, depthWrite: false })
+    );
+    烟.position.copy(位置).add(new THREE.Vector3((Math.random()-.5)*.5, 0, (Math.random()-.5)*.5));
+    场景.add(烟);
+    粒子列表.push({
+      模型: 烟, 速度: new THREE.Vector3((Math.random()-.5)*.5, .8 + Math.random(), (Math.random()-.5)*.5),
+      寿命: 1.2 + Math.random() * .8, 最大寿命: 2.0, 是烟尘: true
+    });
+  }
+}
+
+function 更新粒子系统(增量时间) {
+  for (let 粒i = 粒子列表.length - 1; 粒i >= 0; 粒i--) {
+    const 粒 = 粒子列表[粒i];
+    粒.寿命 -= 增量时间;
+    if (!粒.是线条) {
+      粒.模型.position.addScaledVector(粒.速度, 增量时间);
+      if (!粒.是烟尘) 粒.速度.y -= 12 * 增量时间;
+      else { 粒.模型.scale.addScalar(增量时间 * .3); }
+      粒.模型.material.opacity = (粒.寿命 / 粒.最大寿命) * (粒.是烟尘 ? .25 : 1);
+    } else {
+      粒.模型.material.opacity = (粒.寿命 / 粒.最大寿命) * .55;
+    }
+    if (粒.寿命 <= 0) { 场景.remove(粒.模型); 粒子列表.splice(粒i, 1); }
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
+//  3D血条投影
+// ══════════════════════════════════════════════════════════════
+function 更新敌人血条(敌人) {
+  const 填充 = 敌人.血条元.querySelector('.敌血填');
+  if (填充) 填充.style.width = Math.max(0, 敌人.当前血量 / 敌人.最大血量 * 100) + '%';
+}
+
+function 投影到屏幕坐标(三维点) {
+  const v = 三维点.clone().project(相机);
+  return { x: (v.x*.5+.5)*innerWidth, y: (-v.y*.5+.5)*innerHeight, 可见: v.z < 1 && v.z > 0 };
+}
+
+function 更新所有血条位置() {
+  for (const 敌 of 敌人列表) {
+    if (!敌.存活) { 敌.血条元.style.display = 'none'; continue; }
+    const 头顶 = 敌.模型.position.clone().add(new THREE.Vector3(0, (敌人类型表[敌.类型名]?.体型||1)*2.0, 0));
+    const 投 = 投影到屏幕坐标(头顶);
+    if (投.可见) { 敌.血条元.style.display='flex'; 敌.血条元.style.left=投.x+'px'; 敌.血条元.style.top=投.y+'px'; }
+    else 敌.血条元.style.display='none';
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
+//  小地图
+// ══════════════════════════════════════════════════════════════
+const 小地图画布元素 = document.getElementById('小地图画布');
+const 小地图绘制 = 小地图画布元素.getContext('2d');
+小地图画布元素.width = 90; 小地图画布元素.height = 90;
+
+function 绘制小地图() {
+  const W = 90, S = W / 100;
+  小地图绘制.fillStyle = 'rgba(4,8,14,.9)'; 小地图绘制.fillRect(0, 0, W, W);
+  // 障碍物
+  小地图绘制.fillStyle = 'rgba(50,60,80,.55)';
+  for (const 碰 of 碰撞体列表)
+    小地图绘制.fillRect((碰.最小X+50)*S, (碰.最小Z+50)*S, (碰.最大X-碰.最小X)*S, (碰.最大Z-碰.最小Z)*S);
+  // 敌人点
+  for (const 敌 of 敌人列表) {
+    if (!敌.存活) continue;
+    小地图绘制.fillStyle = 颜色转十六进制(敌.颜色);
+    小地图绘制.beginPath();
+    小地图绘制.arc((敌.模型.position.x+50)*S, (敌.模型.position.z+50)*S, 2, 0, Math.PI*2);
+    小地图绘制.fill();
+  }
+  // 玩家（白色三角指向）
+  const px=(玩家位置.x+50)*S, pz=(玩家位置.z+50)*S;
+  小地图绘制.save(); 小地图绘制.translate(px, pz); 小地图绘制.rotate(-偏航角);
+  小地图绘制.fillStyle = '#ffffff';
+  小地图绘制.beginPath(); 小地图绘制.moveTo(0,-4); 小地图绘制.lineTo(-2.5,3); 小地图绘制.lineTo(2.5,3); 小地图绘制.closePath(); 小地图绘制.fill();
+  小地图绘制.restore();
+  // 扫描圈（战术效果）
+  小地图绘制.strokeStyle = 'rgba(255,255,255,.08)';
+  小地图绘制.lineWidth = .5;
+  小地图绘制.beginPath(); 小地图绘制.arc(px, pz, 18, 0, Math.PI*2); 小地图绘制.stroke();
+}
+
+// ══════════════════════════════════════════════════════════════
+//  波次系统
+// ══════════════════════════════════════════════════════════════
+function 生成波次敌人(波次) {
+  const 数量 = 3 + 波次 * 2;
+  const 类型池 = ['Zombie', 'Soldier', 'Alien', 'Demon', 'Robot', 'Ghost'];
+  for (let 波i = 0; 波i < 数量; 波i++) {
+    const 选类型 = 类型池[Math.floor(Math.random() * 类型池.length)];
+    const 新敌 = 生成敌人(选类型);
+    新敌.当前血量 = Math.floor(新敌.当前血量 * (1 + 波次 * .12));
+    新敌.最大血量 = 新敌.当前血量;
+    新敌.伤害 = Math.floor(新敌.伤害 * (1 + 波次 * .08));
+    更新敌人血条(新敌);
+  }
+  宣布波次(波次, 数量);
+}
+
+function 宣布波次(波次, 数量) {
+  const 公告 = document.getElementById('波次公告');
+  const 副 = document.getElementById('波次副标');
+  公告.textContent = `WAVE ${波次}`; 副.textContent = `${数量} ENEMIES INCOMING`;
+  公告.classList.add('显示'); 副.classList.add('显示');
+  setTimeout(() => { 公告.classList.remove('显示'); 副.classList.remove('显示'); }, 2800);
+  document.getElementById('波次值').textContent = String(波次).padStart(2,'0');
+}
+
+function 生成波次() {
+  const 数量 = 3 + Math.floor(Math.random() * 4);
+  const 类型池 = ['Zombie', 'Soldier', 'Alien', 'Demon', 'Robot', 'Ghost'];
+  for (let 波i = 0; 波i < 数量; 波i++) 生成敌人(类型池[Math.floor(Math.random() * 类型池.length)]);
+  添加击杀信息(`Manual wave: ${数量} enemies`, '#ffaa00', '💀');
+}
+
+function 生成首领() {
+  const 首领 = 生成敌人('Dragon');
+  首领.当前血量 *= 1.6; 首领.最大血量 = 首领.当前血量;
+  首领.模型.scale.set(1.25, 1.25, 1.25);
+  添加击杀信息('BOSS SPAWNED — DRAGON INCOMING', '#ff4400', '🐉');
+  显示语音字幕('Your bones will fuel my fire!', 'DRAGON');
+}
+
+// ══════════════════════════════════════════════════════════════
+//  API接口：Meshy AI + GPT NPC决策
+// ══════════════════════════════════════════════════════════════
+async function 接口生成() {
+  const 提示词 = document.getElementById('提示词输入').value.trim() || 'soldier';
+  const 难度 = document.getElementById('难度选择').value;
+  const 状态文字 = document.getElementById('生成状态文字');
+  状态文字.textContent = '⟳ Generating creature...';
+  try {
+    const 响应 = await fetch(`${接口地址}/api/spawn-creature`, {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ prompt: 提示词, difficulty: 难度 })
+    });
+    const 数据 = await 响应.json();
+    if (数据.success) {
+      const 生物 = 数据.creature;
+      const 映射类型 = 类型映射[生物.type] || 'Soldier';
+      生成敌人(映射类型, { 血量: 生物.stats.health, 伤害: 生物.stats.damage, 速度: 生物.stats.speed/100 });
+      状态文字.textContent = `✓ ${映射类型} spawned (${数据.source})`;
+      添加击杀信息(`AI Spawned: ${映射类型} from "${提示词}"`, '#00aaff', '⚡');
+    }
+  } catch {
+    const 本地类型池 = ['Zombie','Soldier','Demon','Alien'];
+    生成敌人(本地类型池[Math.floor(Math.random()*本地类型池.length)]);
+    状态文字.textContent = '✓ Spawned (offline fallback)';
+  }
+}
+
+// GPT NPC行为决策轮询（每3秒）
+let AI轮询计时 = 0;
+async function AI决策轮询(增量时间) {
+  AI轮询计时 -= 增量时间;
+  if (AI轮询计时 > 0) return;
+  AI轮询计时 = 3.0;
+  for (const 敌 of 敌人列表) {
+    if (!敌.存活) continue;
+    try {
+      const 响应 = await fetch(`${接口地址}/api/npc-action`, {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({
+          npc_id: String(敌.编号), npc_type: 敌.类型名.toLowerCase(),
+          player_position: { x: 玩家位置.x, y: 玩家位置.z },
+          npc_position: { x: 敌.模型.position.x, y: 敌.模型.position.z },
+          health: 敌.当前血量, ammo: 30,
+          allies_nearby: 敌人列表.filter(其他 => 其他.存活 && 其他.编号 !== 敌.编号).length
+        })
+      });
+      const 数据 = await 响应.json();
+      if (数据.action) 敌.当前动作 = 数据.action;
+    } catch { /* 使用本地行为规则，无需处理错误 */ }
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
+//  HUD更新
+// ══════════════════════════════════════════════════════════════
+function 更新HUD() {
+  const 血量数值元 = document.getElementById('血量数值');
+  血量数值元.textContent = Math.max(0, Math.round(玩家血量));
+  血量数值元.className = '状态数值' + (玩家血量 < 25 ? ' 危险' : '');
+  document.getElementById('血条填充').style.width = Math.max(0, 玩家血量) + '%';
+  document.getElementById('盔甲条填充').style.width = Math.max(0, 玩家盔甲) + '%';
+  document.getElementById('弹药数值').textContent = 当前弹药;
+  document.getElementById('备弹数值').textContent = `/ ${备用弹药}`;
+  document.getElementById('得分值').textContent = 得分.toLocaleString();
+}
+
+function 添加击杀信息(内容, 颜色 = '#ff2233', 图标 = '☠') {
+  const 栏 = document.getElementById('击杀栏');
+  const 条 = document.createElement('div');
+  条.className = '击杀条目'; 条.style.borderLeftColor = 颜色;
+  条.innerHTML = `<span class="击杀图标">${图标}</span>${内容}`;
+  栏.appendChild(条); setTimeout(() => 条.remove(), 3500);
+}
+
+function 显示伤害数字(伤害值, 三维位置, 爆头 = false) {
+  const 投 = 投影到屏幕坐标(三维位置); if (!投.可见) return;
+  const 数字元 = document.createElement('div');
+  数字元.className = '伤害数字' + (爆头 ? ' 暴击' : '');
+  数字元.textContent = 爆头 ? `💥 ${伤害值}` : `-${伤害值}`;
+  数字元.style.left = `${投.x + (Math.random()*24-12)}px`;
+  数字元.style.top = `${投.y}px`;
+  document.body.appendChild(数字元); setTimeout(() => 数字元.remove(), 900);
+}
+
+let 语音淡出计时器 = null;
+function 显示语音字幕(台词, 角色) {
+  const 字幕 = document.getElementById('语音字幕');
+  字幕.textContent = `${角色}: "${台词}"`;
+  字幕.classList.add('显示'); clearTimeout(语音淡出计时器);
+  语音淡出计时器 = setTimeout(() => 字幕.classList.remove('显示'), 3500);
+}
+
+function 刷新敌人卡片() {
+  const 卡片区 = document.getElementById('敌人卡片列表'); 卡片区.innerHTML = '';
+  for (const 敌 of 敌人列表) {
+    if (!敌.存活) continue;
+    const 卡 = document.createElement('div'); 卡.className = '敌人卡片';
+    const 百分比 = Math.max(0, 敌.当前血量/敌.最大血量*100);
+    const 血条颜色 = 百分比 > 60 ? '#44ff88' : 百分比 > 25 ? '#ffaa00' : '#ff3344';
+    卡.innerHTML = `<div class="敌卡名称" style="color:${颜色转十六进制(敌.颜色)}">${敌.类型名} <span style="color:rgba(255,255,255,.2);font-size:9px">#${敌.编号}</span></div>
+      <div class="敌卡属性">HP ${敌.当前血量}/${敌.最大血量} · ${敌.行为}</div>
+      <div class="敌卡血条背"><div class="敌卡血条填" style="width:${百分比}%;background:${血条颜色}"></div></div>`;
+    卡片区.appendChild(卡);
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
+//  面板切换
+// ══════════════════════════════════════════════════════════════
+function 切换面板() {
+  const 面板 = document.getElementById('生成面板');
+  面板.classList.toggle('打开');
+  if (面板.classList.contains('打开')) { document.exitPointerLock(); 已锁定鼠标 = false; }
+}
+
+// ══════════════════════════════════════════════════════════════
+//  游戏流程
+// ══════════════════════════════════════════════════════════════
+function 游戏结束() {
+  游戏运行中 = false; document.exitPointerLock();
+  document.getElementById('结算得分').textContent = 得分.toLocaleString();
+  document.getElementById('结算击杀').textContent = 击杀数;
+  document.getElementById('结算波次').textContent = 波次数;
+  const 死亡界面 = document.getElementById('死亡界面');
+  死亡界面.style.display = 'flex';
+}
+
+function 开始游戏() {
+  // 清除旧实体
+  for (const 敌 of [...敌人列表]) { 场景.remove(敌.模型); if (敌.血条元) 敌.血条元.remove(); }
+  敌人列表.length = 0;
+  for (const 弹 of [...敌人子弹列表]) 场景.remove(弹.模型); 敌人子弹列表.length = 0;
+  for (const 粒 of [...粒子列表]) 场景.remove(粒.模型); 粒子列表.length = 0;
+
+  // 重置状态
+  玩家血量=100; 玩家盔甲=85; 当前弹药=30; 备用弹药=90; 正在换弹=false;
+  得分=0; 击杀数=0; 波次数=1;
+  玩家位置.set(0,1.68,0); 偏航角=0; 俯仰角=0; 行走摆动计数=0;
+
+  document.getElementById('开始界面').style.display='none';
+  document.getElementById('死亡界面').style.display='none';
+  document.getElementById('换弹进度容器').style.display='none';
+  document.getElementById('换弹提示').style.display='none';
+  document.getElementById('低血量').style.opacity='0';
+
+  更新HUD(); 刷新敌人卡片(); 游戏运行中=true;
+  生成波次敌人(1);
+
+  // 桌面锁定鼠标，移动端不需要
+  if (!/Mobi|Android/i.test(navigator.userAgent)) document.body.requestPointerLock();
+}
+
+// ══════════════════════════════════════════════════════════════
+//  主游戏循环
+// ══════════════════════════════════════════════════════════════
+const 时钟 = new THREE.Clock();
+
+(function 主循环() {
+  requestAnimationFrame(主循环);
+  const 增量时间 = Math.min(时钟.getDelta(), .05);
+
+  if (游戏运行中) {
+    更新玩家(增量时间);
+    更新所有敌人(增量时间);
+    更新敌人子弹(增量时间);
+    更新粒子系统(增量时间);
+    更新所有血条位置();
+    绘制小地图();
+    AI决策轮询(增量时间);
+
+    // 火焰动画
+    火焰时间 += 增量时间;
+    for (let 火i = 0; 火i < 火堆光列表.length; 火i++) {
+      const 偏移 = 火i * 1.3;
+      火堆光列表[火i].intensity = 2.2 + Math.sin(火焰时间 * 5.5 + 偏移) * 1.2 + Math.sin(火焰时间 * 11 + 偏移) * .5;
+      火堆光列表[火i].position.y = 1.0 + Math.sin(火焰时间 * 7 + 偏移) * .08;
+    }
+    火光1.intensity = 3 + Math.sin(火焰时间 * 4.2) * 1.5;
+    火光2.intensity = 2.5 + Math.sin(火焰时间 * 5.8 + 1) * 1.2;
+
+    // 生成战场烟尘（随机）
+    if (Math.random() < 增量时间 * .3 && 敌人列表.length > 0) {
+      const 随机敌 = 敌人列表[Math.floor(Math.random() * 敌人列表.length)];
+      if (随机敌.存活) 生成烟尘(随机敌.模型.position.clone().add(new THREE.Vector3(0,.1,0)));
+    }
+  }
+
+  渲染器.render(场景, 相机);
+})();
+
+// 初始化
+更新HUD();
+// 检测移动设备，隐藏桌面操控提示
+if (/Mobi|Android/i.test(navigator.userAgent)) document.getElementById('桌面操控').style.display='none';
+</script>
+</body>
+</html>
